@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Production Engineering Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans+JP:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2128; --border:#30363d;
+  --accent:#f0883e; --blue:#58a6ff; --green:#3fb950; --yellow:#d29922;
+  --red:#f85149; --purple:#bc8cff; --teal:#39d353; --text:#e6edf3; --muted:#7d8590;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans JP',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;}
+
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+.header-title{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.1em;}
+.header-sub{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.badge{background:rgba(240,136,62,.15);color:var(--accent);border:1px solid rgba(240,136,62,.3);border-radius:4px;padding:2px 8px;font-size:10px;font-family:var(--mono);}
+
+.tabs{display:flex;gap:2px;background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;overflow-x:auto;scrollbar-width:none;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{padding:10px 14px;font-size:11px;font-family:var(--mono);color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+.panels{padding:20px;max-width:960px;margin:0 auto;}
+.panel{display:none;animation:fadeIn .2s ease;}
+.panel.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;margin-bottom:16px;}
+.card-title{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+.card-desc{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6;}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+.grid-4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;}
+
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.field input,.field select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 12px;font-family:var(--mono);font-size:13px;transition:border-color .15s;outline:none;width:100%;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+
+.btn{background:var(--accent);color:#0d1117;border:none;border-radius:6px;padding:9px 20px;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer;transition:opacity .15s;letter-spacing:.05em;}
+.btn:hover{opacity:.85;}
+.btn-outline{background:transparent;color:var(--accent);border:1px solid var(--accent);}
+.btn-blue{background:var(--blue);color:#0d1117;}
+.btn-row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+
+.result-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:16px;margin-top:16px;}
+.result-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+.result-row:last-child{border-bottom:none;}
+.result-label{font-size:12px;color:var(--muted);font-family:var(--mono);}
+.result-value{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent);}
+.result-value.good{color:var(--green);}
+.result-value.warn{color:var(--yellow);}
+.result-value.bad{color:var(--red);}
+.result-value.blue{color:var(--blue);}
+
+.big-number{font-family:var(--mono);font-size:36px;font-weight:700;color:var(--accent);line-height:1;}
+.big-unit{font-size:14px;color:var(--muted);font-family:var(--mono);margin-left:6px;}
+
+.progress-wrap{margin-top:8px;}
+.progress-bar-bg{background:var(--surface2);border:1px solid var(--border);border-radius:4px;height:10px;overflow:hidden;margin-top:4px;}
+.progress-bar{height:100%;border-radius:4px;transition:width .5s ease;}
+.progress-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--mono);}
+
+.process-table{width:100%;border-collapse:collapse;font-size:12px;}
+.process-table th{background:var(--surface2);padding:8px 10px;text-align:left;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;border:1px solid var(--border);}
+.process-table td{padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);}
+.process-table td input{background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:12px;width:100%;outline:none;}
+.process-table .bottleneck{background:rgba(248,81,73,.1);border-color:rgba(248,81,73,.4);}
+.process-table .slack{color:var(--green);}
+
+.info-box{background:rgba(88,166,255,.07);border:1px solid rgba(88,166,255,.2);border-radius:6px;padding:12px;font-size:11px;color:var(--muted);font-family:var(--mono);line-height:1.8;margin-top:8px;}
+
+.tag{display:inline-block;border-radius:4px;padding:2px 8px;font-size:10px;font-family:var(--mono);font-weight:700;}
+.tag-red{background:rgba(248,81,73,.2);color:var(--red);border:1px solid rgba(248,81,73,.4);}
+.tag-green{background:rgba(63,185,80,.2);color:var(--green);border:1px solid rgba(63,185,80,.4);}
+.tag-yellow{background:rgba(210,153,34,.2);color:var(--yellow);border:1px solid rgba(210,153,34,.4);}
+.tag-blue{background:rgba(88,166,255,.2);color:var(--blue);border:1px solid rgba(88,166,255,.4);}
+
+.pareto-wrap{margin-top:16px;}
+canvas{border-radius:6px;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.highlight-box{background:rgba(240,136,62,.08);border:1px solid rgba(240,136,62,.25);border-radius:8px;padding:16px;text-align:center;}
+.highlight-box .val{font-family:var(--mono);font-size:28px;font-weight:700;color:var(--accent);}
+.highlight-box .lbl{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:4px;}
+
+.smed-row{display:grid;grid-template-columns:120px 1fr 80px 100px;gap:8px;align-items:center;margin-bottom:8px;}
+.smed-row label{font-size:11px;color:var(--muted);font-family:var(--mono);}
+
+@media(max-width:600px){
+  .grid-2,.grid-3,.grid-4,.two-col{grid-template-columns:1fr;}
+  .smed-row{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">🏭 PRODUCTION ENGINEERING DASHBOARD</div>
+    <div class="header-sub">生産技術 計算・検証ツール集</div>
+  </div>
+  <div class="badge">v1.0</div>
+</div>
+
+<div class="tabs" id="tabs">
+  <div class="tab active"  onclick="switchTab('takt')">タクトタイム</div>
+  <div class="tab" onclick="switchTab('balance')">ラインバランス</div>
+  <div class="tab" onclick="switchTab('smed')">段取り SMED</div>
+  <div class="tab" onclick="switchTab('manpower')">必要工数</div>
+  <div class="tab" onclick="switchTab('capacity')">生産能力</div>
+  <div class="tab" onclick="switchTab('lotsize')">ロットサイズ</div>
+  <div class="tab" onclick="switchTab('leadtime')">リードタイム</div>
+  <div class="tab" onclick="switchTab('inventory')">在庫回転率</div>
+  <div class="tab" onclick="switchTab('roi')">改善効果・ROI</div>
+  <div class="tab" onclick="switchTab('pareto')">損失パレート</div>
+  <div class="tab" onclick="switchTab('manreduction')">省人化</div>
+  <div class="tab" onclick="switchTab('conveyor')">コンベア速度</div>
+  <div class="tab" onclick="switchTab('press')">プレス荷重</div>
+  <div class="tab" onclick="switchTab('space')">スペース計算</div>
+</div>
+
+<div class="panels">
+
+<!-- ① タクトタイム -->
+<div class="panel active" id="panel-takt">
+  <div class="card">
+    <div class="card-title">タクトタイム計算機</div>
+    <div class="card-desc">タクトタイム = 1日の純稼働時間 ÷ 1日の必要生産数</div>
+    <div class="grid-3">
+      <div class="field"><label>勤務時間 (分)</label><input type="number" id="takt-shift" value="480" oninput="calcTakt()"></div>
+      <div class="field"><label>休憩・停止時間 (分)</label><input type="number" id="takt-break" value="60" oninput="calcTakt()"></div>
+      <div class="field"><label>計画稼働率 (%)</label><input type="number" id="takt-avail" value="90" oninput="calcTakt()"></div>
+      <div class="field"><label>1日の必要生産数 (個)</label><input type="number" id="takt-demand" value="400" oninput="calcTakt()"></div>
+      <div class="field"><label>現在のサイクルタイム (秒)</label><input type="number" id="takt-ct" value="0" oninput="calcTakt()"></div>
+      <div class="field"><label>稼働日数/月</label><input type="number" id="takt-days" value="22" oninput="calcTakt()"></div>
+    </div>
+    <div class="result-box" id="takt-result">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:16px">
+        <div class="big-number" id="r-takt">-</div><span class="big-unit">秒 / 個</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="r-takt-min"></span>
+      </div>
+      <div class="result-row"><span class="result-label">純稼働時間</span><span class="result-value blue" id="r-net-time">-</span></div>
+      <div class="result-row"><span class="result-label">月産能力（タクト基準）</span><span class="result-value" id="r-monthly">-</span></div>
+      <div class="result-row"><span class="result-label">CT vs タクト比較</span><span class="result-value" id="r-ct-vs">-</span></div>
+    </div>
+    <div class="info-box">タクトタイム：顧客要求に応えるための「1個当たり許容時間」<br>CT ≤ タクト：流れている ／ CT &gt; タクト：ボトルネック発生</div>
+  </div>
+</div>
+
+<!-- ② ラインバランス -->
+<div class="panel" id="panel-balance">
+  <div class="card">
+    <div class="card-title">サイクルタイム分析・ラインバランス計算</div>
+    <div class="card-desc">各工程のサイクルタイムを入力してボトルネックを特定します</div>
+    <div class="field" style="margin-bottom:12px;max-width:200px">
+      <label>タクトタイム (秒)</label>
+      <input type="number" id="bal-takt" placeholder="例: 60" oninput="renderBalance()">
+    </div>
+    <div style="overflow-x:auto">
+      <table class="process-table">
+        <thead><tr><th>工程No.</th><th>工程名</th><th>CT (秒)</th><th>作業者数</th><th>余裕時間</th><th>判定</th><th></th></tr></thead>
+        <tbody id="bal-body"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="addBalRow()">+ 工程追加</button>
+      <button class="btn" onclick="calcBalance()">計算</button>
+    </div>
+    <div class="result-box" id="bal-result" style="display:none">
+      <div class="result-row"><span class="result-label">ボトルネック工程</span><span class="result-value bad" id="r-bottleneck">-</span></div>
+      <div class="result-row"><span class="result-label">ライン効率</span><span class="result-value" id="r-bal-eff">-</span></div>
+      <div class="result-row"><span class="result-label">バランスロス</span><span class="result-value warn" id="r-bal-loss">-</span></div>
+      <div class="result-row"><span class="result-label">合計作業時間</span><span class="result-value blue" id="r-bal-total">-</span></div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>ライン効率</span><span id="r-bal-eff-pct">0%</span></div>
+        <div class="progress-bar-bg"><div class="progress-bar" id="bal-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="info-box">ライン効率 = Σ各工程CT ÷ (ボトルネックCT × 工程数) × 100<br>目標：85%以上 ／ 要改善：70%未満</div>
+  </div>
+</div>
+
+<!-- ③ SMED -->
+<div class="panel" id="panel-smed">
+  <div class="card">
+    <div class="card-title">段取り時間分析（SMED）</div>
+    <div class="card-desc">内段取り（機械停止中の作業）と外段取り（機械稼働中の作業）を分析し、改善余地を算出します</div>
+    <div class="grid-2" style="margin-bottom:16px">
+      <div class="field"><label>現在の段取り総時間 (分)</label><input type="number" id="smed-total" value="60" oninput="calcSmed()"></div>
+      <div class="field"><label>1日の段取り回数</label><input type="number" id="smed-count" value="4" oninput="calcSmed()"></div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;margin-bottom:10px;">作業分類</div>
+    <div class="smed-row" style="font-family:var(--mono);font-size:10px;color:var(--muted);">
+      <span>種別</span><span>作業内容</span><span>時間(分)</span><span>外段取り化</span>
+    </div>
+    <div id="smed-rows"></div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="addSmedRow()">+ 作業追加</button>
+      <button class="btn" onclick="calcSmed()">分析</button>
+    </div>
+    <div class="result-box" id="smed-result" style="display:none">
+      <div class="result-row"><span class="result-label">現在の内段取り時間</span><span class="result-value bad" id="r-smed-in">-</span></div>
+      <div class="result-row"><span class="result-label">現在の外段取り時間</span><span class="result-value blue" id="r-smed-out">-</span></div>
+      <div class="result-row"><span class="result-label">改善後の段取り時間</span><span class="result-value good" id="r-smed-after">-</span></div>
+      <div class="result-row"><span class="result-label">短縮時間</span><span class="result-value good" id="r-smed-save">-</span></div>
+      <div class="result-row"><span class="result-label">1日の回収稼働時間</span><span class="result-value" id="r-smed-daily">-</span></div>
+    </div>
+    <div class="info-box">SMED目標：段取り時間を1桁分(10分以内)に短縮<br>内段取りの外段取り化 → 並行作業化 → 作業標準化の順で改善</div>
+  </div>
+</div>
+
+<!-- ④ 必要工数 -->
+<div class="panel" id="panel-manpower">
+  <div class="card">
+    <div class="card-title">必要工数・人員・設備台数 計算機</div>
+    <div class="grid-3">
+      <div class="field"><label>1日の必要生産数 (個)</label><input type="number" id="mp-demand" value="500" oninput="calcManpower()"></div>
+      <div class="field"><label>サイクルタイム (秒)</label><input type="number" id="mp-ct" value="45" oninput="calcManpower()"></div>
+      <div class="field"><label>純稼働時間 (分)</label><input type="number" id="mp-time" value="390" oninput="calcManpower()"></div>
+      <div class="field"><label>1人当たり稼働率 (%)</label><input type="number" id="mp-eff" value="85" oninput="calcManpower()"></div>
+      <div class="field"><label>設備稼働率 (%)</label><input type="number" id="mp-meff" value="90" oninput="calcManpower()"></div>
+      <div class="field"><label>現在の人員数</label><input type="number" id="mp-current" value="0" oninput="calcManpower()"></div>
+    </div>
+    <div class="result-box" id="mp-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box">
+          <div class="val" id="r-mp-persons">-</div>
+          <div class="lbl">必要人員数</div>
+        </div>
+        <div class="highlight-box">
+          <div class="val" id="r-mp-machines">-</div>
+          <div class="lbl">必要設備台数</div>
+        </div>
+      </div>
+      <div class="result-row"><span class="result-label">1日の必要工数</span><span class="result-value blue" id="r-mp-manhour">-</span></div>
+      <div class="result-row"><span class="result-label">1人の1日生産能力</span><span class="result-value" id="r-mp-percap">-</span></div>
+      <div class="result-row"><span class="result-label">現員比較</span><span class="result-value" id="r-mp-diff">-</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑤ 生産能力 -->
+<div class="panel" id="panel-capacity">
+  <div class="card">
+    <div class="card-title">生産能力計算機</div>
+    <div class="grid-3">
+      <div class="field"><label>純稼働時間 (分/日)</label><input type="number" id="cap-time" value="390" oninput="calcCapacity()"></div>
+      <div class="field"><label>サイクルタイム (秒)</label><input type="number" id="cap-ct" value="45" oninput="calcCapacity()"></div>
+      <div class="field"><label>設備台数</label><input type="number" id="cap-machines" value="1" oninput="calcCapacity()"></div>
+      <div class="field"><label>設備稼働率 (%)</label><input type="number" id="cap-avail" value="90" oninput="calcCapacity()"></div>
+      <div class="field"><label>良品率 (%)</label><input type="number" id="cap-yield" value="99" oninput="calcCapacity()"></div>
+      <div class="field"><label>稼働日数/月</label><input type="number" id="cap-days" value="22" oninput="calcCapacity()"></div>
+    </div>
+    <div class="result-box" id="cap-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box">
+          <div class="val" id="r-cap-day">-</div>
+          <div class="lbl">1日の最大生産能力 (個)</div>
+        </div>
+        <div class="highlight-box">
+          <div class="val" id="r-cap-month">-</div>
+          <div class="lbl">月間最大生産能力 (個)</div>
+        </div>
+      </div>
+      <div class="result-row"><span class="result-label">理論最大（稼働率考慮前）</span><span class="result-value blue" id="r-cap-theo">-</span></div>
+      <div class="result-row"><span class="result-label">良品生産能力</span><span class="result-value good" id="r-cap-good">-</span></div>
+      <div class="result-row"><span class="result-label">廃棄ロス数 (日)</span><span class="result-value bad" id="r-cap-loss">-</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑥ ロットサイズ -->
+<div class="panel" id="panel-lotsize">
+  <div class="card">
+    <div class="card-title">最適ロットサイズ計算機（EOQ）</div>
+    <div class="card-desc">段取りコストと在庫保管コストのバランスから最適ロットサイズを算出します</div>
+    <div class="grid-3">
+      <div class="field"><label>年間需要数 (個)</label><input type="number" id="lot-demand" value="120000" oninput="calcLot()"></div>
+      <div class="field"><label>1回の段取りコスト (円)</label><input type="number" id="lot-setup" value="5000" oninput="calcLot()"></div>
+      <div class="field"><label>製品単価 (円)</label><input type="number" id="lot-price" value="500" oninput="calcLot()"></div>
+      <div class="field"><label>在庫保管率 (%/年)</label><input type="number" id="lot-hold" value="20" oninput="calcLot()"></div>
+      <div class="field"><label>サイクルタイム (秒)</label><input type="number" id="lot-ct" value="30" oninput="calcLot()"></div>
+      <div class="field"><label>純稼働時間 (分/日)</label><input type="number" id="lot-time" value="390" oninput="calcLot()"></div>
+    </div>
+    <div class="result-box" id="lot-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box">
+          <div class="val" id="r-lot-eoq">-</div>
+          <div class="lbl">最適ロットサイズ (個)</div>
+        </div>
+        <div class="highlight-box">
+          <div class="val" id="r-lot-freq">-</div>
+          <div class="lbl">年間段取り回数</div>
+        </div>
+      </div>
+      <div class="result-row"><span class="result-label">1ロットの生産時間</span><span class="result-value blue" id="r-lot-time">-</span></div>
+      <div class="result-row"><span class="result-label">平均在庫数</span><span class="result-value" id="r-lot-inv">-</span></div>
+      <div class="result-row"><span class="result-label">年間総コスト</span><span class="result-value" id="r-lot-cost">-</span></div>
+    </div>
+    <div class="info-box">EOQ = √(2 × 年間需要 × 段取りコスト ÷ (単価 × 保管率))</div>
+  </div>
+</div>
+
+<!-- ⑦ リードタイム -->
+<div class="panel" id="panel-leadtime">
+  <div class="card">
+    <div class="card-title">製造リードタイム計算機</div>
+    <div class="card-desc">各工程の加工・待ち・搬送時間を積み上げて総リードタイムを算出します</div>
+    <div style="overflow-x:auto">
+      <table class="process-table">
+        <thead><tr><th>工程名</th><th>加工時間(分)</th><th>待ち時間(分)</th><th>搬送時間(分)</th><th>ロット数(個)</th><th>小計(分)</th><th></th></tr></thead>
+        <tbody id="lt-body"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="addLtRow()">+ 工程追加</button>
+      <button class="btn" onclick="calcLeadtime()">計算</button>
+    </div>
+    <div class="result-box" id="lt-result" style="display:none">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box"><div class="val" id="r-lt-total">-</div><div class="lbl">総リードタイム (時間)</div></div>
+        <div class="highlight-box"><div class="val" id="r-lt-va">-</div><div class="lbl">付加価値時間率</div></div>
+      </div>
+      <div class="result-row"><span class="result-label">加工時間合計</span><span class="result-value good" id="r-lt-proc">-</span></div>
+      <div class="result-row"><span class="result-label">待ち時間合計（ムダ）</span><span class="result-value bad" id="r-lt-wait">-</span></div>
+      <div class="result-row"><span class="result-label">搬送時間合計</span><span class="result-value warn" id="r-lt-trans">-</span></div>
+    </div>
+    <div class="info-box">付加価値時間率（VA率）= 加工時間 ÷ 総リードタイム × 100<br>目標：VA率を高める＝待ち・搬送の削減</div>
+  </div>
+</div>
+
+<!-- ⑧ 在庫回転率 -->
+<div class="panel" id="panel-inventory">
+  <div class="card">
+    <div class="card-title">在庫回転率・適正在庫 計算機</div>
+    <div class="grid-2">
+      <div class="field"><label>月間売上高（製造原価） (円)</label><input type="number" id="inv-sales" value="50000000" oninput="calcInventory()"></div>
+      <div class="field"><label>平均在庫金額 (円)</label><input type="number" id="inv-stock" value="15000000" oninput="calcInventory()"></div>
+      <div class="field"><label>月間生産数 (個)</label><input type="number" id="inv-prod" value="10000" oninput="calcInventory()"></div>
+      <div class="field"><label>現在の在庫数 (個)</label><input type="number" id="inv-current" value="3000" oninput="calcInventory()"></div>
+      <div class="field"><label>目標在庫日数 (日)</label><input type="number" id="inv-target-days" value="7" oninput="calcInventory()"></div>
+      <div class="field"><label>稼働日数/月</label><input type="number" id="inv-days" value="22" oninput="calcInventory()"></div>
+    </div>
+    <div class="result-box" id="inv-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box"><div class="val" id="r-inv-turn">-</div><div class="lbl">在庫回転率 (回/月)</div></div>
+        <div class="highlight-box"><div class="val" id="r-inv-days">-</div><div class="lbl">在庫日数</div></div>
+      </div>
+      <div class="result-row"><span class="result-label">適正在庫数（目標日数基準）</span><span class="result-value good" id="r-inv-proper">-</span></div>
+      <div class="result-row"><span class="result-label">過剰/不足在庫数</span><span class="result-value" id="r-inv-diff">-</span></div>
+      <div class="result-row"><span class="result-label">過剰在庫の資金拘束額</span><span class="result-value bad" id="r-inv-cost">-</span></div>
+    </div>
+    <div class="info-box">在庫回転率 = 月間売上高 ÷ 平均在庫金額<br>高いほど良好（回転が速い）。業種により目標値は異なる。</div>
+  </div>
+</div>
+
+<!-- ⑨ ROI -->
+<div class="panel" id="panel-roi">
+  <div class="card">
+    <div class="card-title">改善効果試算・ROI 計算機</div>
+    <div class="grid-2">
+      <div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--purple);letter-spacing:.1em;margin-bottom:12px">改善前後 CT 比較</div>
+        <div class="grid-2">
+          <div class="field"><label>改善前 CT (秒)</label><input type="number" id="roi-ct-before" value="60" oninput="calcROI()"></div>
+          <div class="field"><label>改善後 CT (秒)</label><input type="number" id="roi-ct-after" value="48" oninput="calcROI()"></div>
+          <div class="field"><label>稼働時間 (分/日)</label><input type="number" id="roi-time" value="390" oninput="calcROI()"></div>
+          <div class="field"><label>稼働日数/月</label><input type="number" id="roi-days" value="22" oninput="calcROI()"></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--purple);letter-spacing:.1em;margin-bottom:12px">コスト・投資</div>
+        <div class="grid-2">
+          <div class="field"><label>人件費単価 (円/時間)</label><input type="number" id="roi-labor" value="2500" oninput="calcROI()"></div>
+          <div class="field"><label>人員数</label><input type="number" id="roi-persons" value="3" oninput="calcROI()"></div>
+          <div class="field"><label>投資金額 (円)</label><input type="number" id="roi-invest" value="3000000" oninput="calcROI()"></div>
+          <div class="field"><label>製品単価 (円)</label><input type="number" id="roi-price" value="1200" oninput="calcROI()"></div>
+        </div>
+      </div>
+    </div>
+    <div class="result-box" id="roi-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box"><div class="val" id="r-roi-pct">-</div><div class="lbl">CT 短縮率</div></div>
+        <div class="highlight-box"><div class="val" id="r-roi-payback">-</div><div class="lbl">投資回収期間 (月)</div></div>
+      </div>
+      <div class="result-row"><span class="result-label">生産増加数 (月)</span><span class="result-value good" id="r-roi-addprod">-</span></div>
+      <div class="result-row"><span class="result-label">売上増加額 (月)</span><span class="result-value good" id="r-roi-addsales">-</span></div>
+      <div class="result-row"><span class="result-label">人件費削減額 (月)</span><span class="result-value good" id="r-roi-laborsave">-</span></div>
+      <div class="result-row"><span class="result-label">月間改善効果合計</span><span class="result-value" id="r-roi-total">-</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑩ パレート -->
+<div class="panel" id="panel-pareto">
+  <div class="card">
+    <div class="card-title">稼働損失 パレート図</div>
+    <div class="card-desc">損失項目と時間を入力してパレート図を自動生成します</div>
+    <div id="pareto-inputs"></div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="addParetoRow()">+ 損失項目追加</button>
+      <button class="btn" onclick="drawPareto()">パレート図を生成</button>
+    </div>
+    <div class="pareto-wrap">
+      <canvas id="pareto-canvas" height="300"></canvas>
+    </div>
+    <div class="result-box" id="pareto-result" style="display:none;margin-top:12px">
+      <div class="result-row"><span class="result-label">総損失時間</span><span class="result-value bad" id="r-pareto-total">-</span></div>
+      <div class="result-row"><span class="result-label">80%を占める上位項目</span><span class="result-value warn" id="r-pareto-top">-</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑪ 省人化 -->
+<div class="panel" id="panel-manreduction">
+  <div class="card">
+    <div class="card-title">省人化・自動化効果 計算機</div>
+    <div class="grid-3">
+      <div class="field"><label>現在の人員数</label><input type="number" id="mr-before" value="10" oninput="calcManReduction()"></div>
+      <div class="field"><label>自動化後の人員数</label><input type="number" id="mr-after" value="7" oninput="calcManReduction()"></div>
+      <div class="field"><label>人件費単価 (円/時間)</label><input type="number" id="mr-wage" value="2500" oninput="calcManReduction()"></div>
+      <div class="field"><label>1日の稼働時間 (時間)</label><input type="number" id="mr-hours" value="8" oninput="calcManReduction()"></div>
+      <div class="field"><label>稼働日数/月</label><input type="number" id="mr-days" value="22" oninput="calcManReduction()"></div>
+      <div class="field"><label>設備投資額 (円)</label><input type="number" id="mr-invest" value="5000000" oninput="calcManReduction()"></div>
+      <div class="field"><label>設備維持費 (円/月)</label><input type="number" id="mr-maint" value="50000" oninput="calcManReduction()"></div>
+      <div class="field"><label>設備耐用年数 (年)</label><input type="number" id="mr-life" value="7" oninput="calcManReduction()"></div>
+    </div>
+    <div class="result-box" id="mr-result">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box"><div class="val" id="r-mr-reduce">-</div><div class="lbl">削減人数</div></div>
+        <div class="highlight-box"><div class="val" id="r-mr-payback">-</div><div class="lbl">投資回収期間 (月)</div></div>
+      </div>
+      <div class="result-row"><span class="result-label">月間人件費削減額</span><span class="result-value good" id="r-mr-monthly">-</span></div>
+      <div class="result-row"><span class="result-label">年間人件費削減額</span><span class="result-value good" id="r-mr-annual">-</span></div>
+      <div class="result-row"><span class="result-label">月間設備費（償却+維持）</span><span class="result-value bad" id="r-mr-equip">-</span></div>
+      <div class="result-row"><span class="result-label">月間純削減効果</span><span class="result-value" id="r-mr-net">-</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑫ コンベア -->
+<div class="panel" id="panel-conveyor">
+  <div class="card">
+    <div class="card-title">コンベア速度計算機</div>
+    <div class="grid-3">
+      <div class="field"><label>ピッチ間隔 (mm)</label><input type="number" id="conv-pitch" value="600" oninput="calcConveyor()"></div>
+      <div class="field"><label>タクトタイム (秒)</label><input type="number" id="conv-takt" value="60" oninput="calcConveyor()"></div>
+      <div class="field"><label>コンベア長 (m)</label><input type="number" id="conv-length" value="20" oninput="calcConveyor()"></div>
+    </div>
+    <div class="result-box" id="conv-result">
+      <div class="result-row"><span class="result-label">コンベア速度</span><span class="result-value" id="r-conv-speed">-</span></div>
+      <div class="result-row"><span class="result-label">コンベア速度 (m/min)</span><span class="result-value blue" id="r-conv-mpm">-</span></div>
+      <div class="result-row"><span class="result-label">コンベア上の在庫数</span><span class="result-value" id="r-conv-wip">-</span></div>
+      <div class="result-row"><span class="result-label">端から端の通過時間</span><span class="result-value warn" id="r-conv-transit">-</span></div>
+    </div>
+    <div class="info-box">コンベア速度 = ピッチ間隔 ÷ タクトタイム<br>速度が速すぎると作業者の負担増。人間工学的推奨：0.5〜2.0 m/min</div>
+  </div>
+</div>
+
+<!-- ⑬ プレス荷重 -->
+<div class="panel" id="panel-press">
+  <div class="card">
+    <div class="card-title">プレス荷重計算機</div>
+    <div class="card-desc">打ち抜き・せん断加工に必要なプレス荷重を計算します</div>
+    <div class="grid-3">
+      <div class="field">
+        <label>加工種類</label>
+        <select id="press-type" onchange="calcPress()">
+          <option value="shear">打ち抜き・せん断</option>
+          <option value="bend">曲げ加工</option>
+          <option value="draw">絞り加工</option>
+        </select>
+      </div>
+      <div class="field"><label>せん断周長 (mm)</label><input type="number" id="press-length" value="200" oninput="calcPress()"></div>
+      <div class="field"><label>板厚 (mm)</label><input type="number" id="press-thick" value="2.0" step="0.1" oninput="calcPress()"></div>
+      <div class="field">
+        <label>材料</label>
+        <select id="press-material" onchange="calcPress()">
+          <option value="400">軟鋼 (SS400) τ=320MPa</option>
+          <option value="500">中炭素鋼 τ=400MPa</option>
+          <option value="200">アルミ合金 τ=160MPa</option>
+          <option value="250">ステンレス(SUS304) τ=500MPa</option>
+          <option value="150">銅合金 τ=120MPa</option>
+        </select>
+      </div>
+      <div class="field"><label>クリアランス係数 (通常0.8)</label><input type="number" id="press-coeff" value="0.8" step="0.05" oninput="calcPress()"></div>
+      <div class="field"><label>安全率</label><input type="number" id="press-safety" value="1.3" step="0.1" oninput="calcPress()"></div>
+    </div>
+    <div class="result-box" id="press-result">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:16px">
+        <div class="big-number" id="r-press-force">-</div><span class="big-unit">kN</span>
+        <span class="big-unit" id="r-press-tf">-</span>
+      </div>
+      <div class="result-row"><span class="result-label">理論荷重</span><span class="result-value blue" id="r-press-theo">-</span></div>
+      <div class="result-row"><span class="result-label">安全率考慮後（必要プレス能力）</span><span class="result-value" id="r-press-safe">-</span></div>
+      <div class="result-row"><span class="result-label">推奨プレス能力</span><span class="result-value warn" id="r-press-rec">-</span></div>
+    </div>
+    <div class="info-box">打ち抜き荷重 F = L × t × τ × C<br>L：せん断周長 ／ t：板厚 ／ τ：せん断強度 ／ C：クリアランス係数<br>推奨プレス能力 = 計算値の1.5〜2倍で機種選定</div>
+  </div>
+</div>
+
+<!-- ⑭ スペース -->
+<div class="panel" id="panel-space">
+  <div class="card">
+    <div class="card-title">工場スペース計算機</div>
+    <div class="card-desc">設備・通路・作業エリアの必要面積を算出します</div>
+    <div style="overflow-x:auto">
+      <table class="process-table">
+        <thead><tr><th>設備名</th><th>幅(mm)</th><th>奥行(mm)</th><th>台数</th><th>保全スペース(%)</th><th>面積(m²)</th><th></th></tr></thead>
+        <tbody id="space-body"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="addSpaceRow()">+ 設備追加</button>
+      <button class="btn" onclick="calcSpace()">計算</button>
+    </div>
+    <div class="grid-2" style="margin-top:16px;gap:12px">
+      <div class="field"><label>通路幅係数 (%)</label><input type="number" id="space-aisle" value="30" oninput="calcSpace()"></div>
+      <div class="field"><label>作業エリア係数 (%)</label><input type="number" id="space-work" value="20" oninput="calcSpace()"></div>
+    </div>
+    <div class="result-box" id="space-result" style="display:none">
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="highlight-box"><div class="val" id="r-space-equip">-</div><div class="lbl">設備面積合計 (m²)</div></div>
+        <div class="highlight-box"><div class="val" id="r-space-total">-</div><div class="lbl">必要総面積 (m²)</div></div>
+      </div>
+      <div class="result-row"><span class="result-label">通路面積</span><span class="result-value blue" id="r-space-aisle">-</span></div>
+      <div class="result-row"><span class="result-label">作業エリア面積</span><span class="result-value" id="r-space-work">-</span></div>
+    </div>
+    <div class="info-box">必要総面積 = 設備面積 × (1 + 通路係数 + 作業係数 + 保全係数)<br>保全スペース：設備周囲の点検・保守に必要なスペース（通常20〜50%）</div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── TABS ──
+const TAB_IDS=['takt','balance','smed','manpower','capacity','lotsize','leadtime','inventory','roi','pareto','manreduction','conveyor','press','space'];
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab')[TAB_IDS.indexOf(id)].classList.add('active');
+  document.getElementById('panel-'+id).classList.add('active');
+  if(id==='pareto') drawPareto();
+}
+
+// ── TAKT ──
+function calcTakt(){
+  const shift=+document.getElementById('takt-shift').value||480;
+  const brk=+document.getElementById('takt-break').value||0;
+  const avail=+document.getElementById('takt-avail').value||100;
+  const demand=+document.getElementById('takt-demand').value||1;
+  const ct=+document.getElementById('takt-ct').value||0;
+  const days=+document.getElementById('takt-days').value||22;
+  const net=(shift-brk)*avail/100;
+  const takt=net*60/demand;
+  document.getElementById('r-takt').textContent=takt.toFixed(1);
+  document.getElementById('r-takt-min').textContent='('+( takt/60).toFixed(2)+' 分)';
+  document.getElementById('r-net-time').textContent=net.toFixed(0)+' 分';
+  document.getElementById('r-monthly').textContent=(demand*days).toLocaleString()+' 個/月';
+  if(ct>0){
+    const el=document.getElementById('r-ct-vs');
+    const diff=((ct-takt)/takt*100).toFixed(1);
+    if(ct<=takt){el.textContent='✅ CT'+ct+'s ≤ タクト'+takt.toFixed(1)+'s (余裕'+(takt-ct).toFixed(1)+'s)';el.className='result-value good';}
+    else{el.textContent='⚠️ CT'+ct+'s > タクト'+takt.toFixed(1)+'s (超過+'+diff+'%)';el.className='result-value bad';}
+  }
+}
+calcTakt();
+
+// ── LINE BALANCE ──
+let balRows=[];
+function addBalRow(){
+  const id=Date.now();balRows.push(id);
+  const tbody=document.getElementById('bal-body');
+  const tr=document.createElement('tr');tr.id='bal-row-'+id;
+  tr.innerHTML=`<td>${balRows.length}</td><td><input type="text" placeholder="工程${balRows.length}"></td><td><input type="number" placeholder="秒" style="width:70px"></td><td><input type="number" value="1" style="width:50px"></td><td class="slack" id="slack-${id}">-</td><td id="judge-${id}">-</td><td><button onclick="removeBalRow(${id})" style="background:transparent;border:none;color:var(--muted);cursor:pointer">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+function removeBalRow(id){document.getElementById('bal-row-'+id)?.remove();balRows=balRows.filter(r=>r!==id);}
+function calcBalance(){
+  const takt=+document.getElementById('bal-takt').value||9999;
+  const rows=document.querySelectorAll('#bal-body tr');
+  let cts=[],total=0,maxCT=0,maxName='',maxIdx=0;
+  rows.forEach((row,i)=>{
+    const inputs=row.querySelectorAll('input');
+    const ct=+inputs[1]?.value||0;
+    const name=inputs[0]?.value||'工程'+(i+1);
+    cts.push({ct,name});total+=ct;if(ct>maxCT){maxCT=ct;maxName=name;maxIdx=i;}
+  });
+  if(cts.length===0) return;
+  const eff=total/(maxCT*cts.length)*100;
+  const loss=((1-total/(maxCT*cts.length))*100);
+  rows.forEach((row,i)=>{
+    const slack=(maxCT-cts[i].ct).toFixed(1);
+    const slackEl=row.querySelector('[id^="slack-"]');
+    const judgeEl=row.querySelector('[id^="judge-"]');
+    if(slackEl) slackEl.textContent=slack+'s';
+    if(judgeEl){
+      if(i===maxIdx){row.classList.add('bottleneck');judgeEl.innerHTML='<span class="tag tag-red">ボトルネック</span>';}
+      else if(cts[i].ct>takt){judgeEl.innerHTML='<span class="tag tag-yellow">タクト超過</span>';}
+      else{row.classList.remove('bottleneck');judgeEl.innerHTML='<span class="tag tag-green">OK</span>';}
+    }
+  });
+  document.getElementById('bal-result').style.display='block';
+  document.getElementById('r-bottleneck').textContent=maxName+' ('+maxCT+'s)';
+  const eEl=document.getElementById('r-bal-eff');
+  eEl.textContent=eff.toFixed(1)+'%';
+  eEl.className='result-value '+(eff>=85?'good':eff>=70?'warn':'bad');
+  document.getElementById('r-bal-loss').textContent=loss.toFixed(1)+'%';
+  document.getElementById('r-bal-total').textContent=total.toFixed(1)+'s';
+  document.getElementById('r-bal-eff-pct').textContent=eff.toFixed(1)+'%';
+  document.getElementById('bal-bar').style.width=Math.min(eff,100)+'%';
+  document.getElementById('bal-bar').style.background=eff>=85?'var(--green)':eff>=70?'var(--yellow)':'var(--red)';
+}
+for(let i=0;i<4;i++) addBalRow();
+
+// ── SMED ──
+let smedRows=[];
+const SMED_DEFAULT=[
+  {type:'内',task:'金型取り外し',time:8,canOut:false},
+  {type:'内',task:'金型取り付け',time:10,canOut:false},
+  {type:'内',task:'材料補充',time:5,canOut:true},
+  {type:'内',task:'工具準備',time:4,canOut:true},
+  {type:'内',task:'試し打ち・調整',time:12,canOut:false},
+  {type:'外',task:'次工程の段取り',time:6,canOut:true},
+];
+function buildSmedRows(){
+  const container=document.getElementById('smed-rows');container.innerHTML='';smedRows=[];
+  SMED_DEFAULT.forEach((d,i)=>addSmedRowData(d));
+}
+function addSmedRow(){addSmedRowData({type:'内',task:'',time:0,canOut:false});}
+function addSmedRowData(d){
+  const id=Date.now()+Math.random();smedRows.push(id);
+  const div=document.createElement('div');div.className='smed-row';div.id='smed-'+id;
+  div.innerHTML=`<select style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:6px;font-family:var(--mono);font-size:11px"><option ${d.type==='内'?'selected':''}>内</option><option ${d.type==='外'?'selected':''}>外</option></select><input type="text" value="${d.task}" placeholder="作業内容" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:6px 8px;font-family:var(--mono);font-size:12px;outline:none"><input type="number" value="${d.time}" placeholder="分" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:6px;font-family:var(--mono);font-size:12px;width:70px;outline:none"><label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer"><input type="checkbox" ${d.canOut?'checked':''} style="accent-color:var(--green)">外段取り化可</label>`;
+  document.getElementById('smed-rows').appendChild(div);
+}
+function calcSmed(){
+  let inTime=0,outTime=0,canConvert=0;
+  document.querySelectorAll('#smed-rows .smed-row').forEach(row=>{
+    const sel=row.querySelector('select').value;
+    const time=+row.querySelectorAll('input')[1].value||0;
+    const canOut=row.querySelectorAll('input')[2].checked;
+    if(sel==='内'){inTime+=time;if(canOut)canConvert+=time;}
+    else outTime+=time;
+  });
+  const after=inTime-canConvert;
+  const save=canConvert;
+  const count=+document.getElementById('smed-count').value||1;
+  document.getElementById('smed-result').style.display='block';
+  document.getElementById('r-smed-in').textContent=inTime+'分';
+  document.getElementById('r-smed-out').textContent=outTime+'分';
+  document.getElementById('r-smed-after').textContent=after+'分（▲'+Math.round(save/inTime*100)+'%）';
+  document.getElementById('r-smed-save').textContent=save+'分/回';
+  document.getElementById('r-smed-daily').textContent=(save*count)+'分/日';
+}
+buildSmedRows();
+
+// ── MANPOWER ──
+function calcManpower(){
+  const demand=+document.getElementById('mp-demand').value||0;
+  const ct=+document.getElementById('mp-ct').value||1;
+  const time=+document.getElementById('mp-time').value||390;
+  const eff=+document.getElementById('mp-eff').value||85;
+  const meff=+document.getElementById('mp-meff').value||90;
+  const current=+document.getElementById('mp-current').value||0;
+  const req_sec=demand*ct;
+  const avail_sec=time*60*(eff/100);
+  const persons=Math.ceil(req_sec/avail_sec);
+  const machines=Math.ceil(demand*ct/(time*60*(meff/100)));
+  const percap=Math.floor(avail_sec/ct);
+  document.getElementById('r-mp-persons').textContent=persons;
+  document.getElementById('r-mp-machines').textContent=machines;
+  document.getElementById('r-mp-manhour').textContent=(req_sec/3600).toFixed(2)+' 人時';
+  document.getElementById('r-mp-percap').textContent=percap.toLocaleString()+' 個';
+  if(current>0){
+    const el=document.getElementById('r-mp-diff');
+    const diff=current-persons;
+    if(diff>0){el.textContent='現員'+current+'名 → 余剰 '+diff+'名';el.className='result-value good';}
+    else if(diff<0){el.textContent='現員'+current+'名 → 不足 '+Math.abs(diff)+'名';el.className='result-value bad';}
+    else{el.textContent='現員'+current+'名 → 適正';el.className='result-value good';}
+  }
+}
+calcManpower();
+
+// ── CAPACITY ──
+function calcCapacity(){
+  const time=+document.getElementById('cap-time').value||390;
+  const ct=+document.getElementById('cap-ct').value||1;
+  const machines=+document.getElementById('cap-machines').value||1;
+  const avail=+document.getElementById('cap-avail').value||90;
+  const yld=+document.getElementById('cap-yield').value||99;
+  const days=+document.getElementById('cap-days').value||22;
+  const theo=Math.floor(time*60/ct*machines);
+  const actual=Math.floor(theo*avail/100);
+  const good=Math.floor(actual*yld/100);
+  const loss=actual-good;
+  document.getElementById('r-cap-theo').textContent=theo.toLocaleString()+' 個/日';
+  document.getElementById('r-cap-day').textContent=actual.toLocaleString();
+  document.getElementById('r-cap-month').textContent=(actual*days).toLocaleString();
+  document.getElementById('r-cap-good').textContent=good.toLocaleString()+' 個/日';
+  document.getElementById('r-cap-loss').textContent=loss.toLocaleString()+' 個/日';
+}
+calcCapacity();
+
+// ── LOT SIZE ──
+function calcLot(){
+  const D=+document.getElementById('lot-demand').value||0;
+  const S=+document.getElementById('lot-setup').value||0;
+  const P=+document.getElementById('lot-price').value||1;
+  const h=+document.getElementById('lot-hold').value||20;
+  const ct=+document.getElementById('lot-ct').value||30;
+  const time=+document.getElementById('lot-time').value||390;
+  const H=P*h/100;
+  const eoq=Math.round(Math.sqrt(2*D*S/H));
+  const freq=Math.round(D/eoq);
+  const lotTime=(eoq*ct/60).toFixed(1);
+  const inv=Math.round(eoq/2);
+  const totalCost=Math.round(D/eoq*S+eoq/2*H);
+  document.getElementById('r-lot-eoq').textContent=eoq.toLocaleString();
+  document.getElementById('r-lot-freq').textContent=freq+' 回/年';
+  document.getElementById('r-lot-time').textContent=lotTime+' 分';
+  document.getElementById('r-lot-inv').textContent=inv.toLocaleString()+' 個';
+  document.getElementById('r-lot-cost').textContent='¥'+totalCost.toLocaleString();
+}
+calcLot();
+
+// ── LEAD TIME ──
+let ltRows=[];
+function addLtRow(){
+  const id=Date.now();ltRows.push(id);
+  const tbody=document.getElementById('lt-body');
+  const tr=document.createElement('tr');tr.id='lt-row-'+id;
+  tr.innerHTML=`<td><input type="text" placeholder="工程名"></td><td><input type="number" placeholder="加工時間" style="width:80px" oninput="updateLtRow(${id})"></td><td><input type="number" placeholder="待ち時間" style="width:80px" oninput="updateLtRow(${id})"></td><td><input type="number" placeholder="搬送時間" style="width:80px" oninput="updateLtRow(${id})"></td><td><input type="number" placeholder="ロット数" style="width:70px" oninput="updateLtRow(${id})"></td><td id="lt-sub-${id}" style="color:var(--accent)">-</td><td><button onclick="removeLtRow(${id})" style="background:transparent;border:none;color:var(--muted);cursor:pointer">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+function removeLtRow(id){document.getElementById('lt-row-'+id)?.remove();}
+function updateLtRow(id){
+  const row=document.getElementById('lt-row-'+id);
+  const inputs=row.querySelectorAll('input');
+  const proc=+inputs[1].value||0,wait=+inputs[2].value||0,trans=+inputs[3].value||0,lot=+inputs[4].value||1;
+  const sub=proc*lot+wait+trans;
+  document.getElementById('lt-sub-'+id).textContent=sub.toFixed(0)+'分';
+}
+function calcLeadtime(){
+  let totalProc=0,totalWait=0,totalTrans=0;
+  document.querySelectorAll('#lt-body tr').forEach(row=>{
+    const inputs=row.querySelectorAll('input');
+    const proc=+inputs[1].value||0,wait=+inputs[2].value||0,trans=+inputs[3].value||0,lot=+inputs[4].value||1;
+    totalProc+=proc*lot;totalWait+=wait;totalTrans+=trans;
+  });
+  const total=totalProc+totalWait+totalTrans;
+  const va=total>0?(totalProc/total*100).toFixed(1):0;
+  document.getElementById('lt-result').style.display='block';
+  document.getElementById('r-lt-total').textContent=(total/60).toFixed(2);
+  document.getElementById('r-lt-va').textContent=va+'%';
+  document.getElementById('r-lt-proc').textContent=totalProc.toFixed(0)+'分';
+  document.getElementById('r-lt-wait').textContent=totalWait.toFixed(0)+'分';
+  document.getElementById('r-lt-trans').textContent=totalTrans.toFixed(0)+'分';
+}
+for(let i=0;i<4;i++) addLtRow();
+
+// ── INVENTORY ──
+function calcInventory(){
+  const sales=+document.getElementById('inv-sales').value||1;
+  const stock=+document.getElementById('inv-stock').value||0;
+  const prod=+document.getElementById('inv-prod').value||0;
+  const current=+document.getElementById('inv-current').value||0;
+  const targetDays=+document.getElementById('inv-target-days').value||7;
+  const days=+document.getElementById('inv-days').value||22;
+  const turn=(sales/stock).toFixed(2);
+  const invDays=(stock/sales*days).toFixed(1);
+  const proper=Math.round(prod/days*targetDays);
+  const diff=current-proper;
+  const unitCost=stock/current||0;
+  document.getElementById('r-inv-turn').textContent=turn+'回';
+  document.getElementById('r-inv-days').textContent=invDays+'日';
+  document.getElementById('r-inv-proper').textContent=proper.toLocaleString()+' 個';
+  const dEl=document.getElementById('r-inv-diff');
+  if(diff>0){dEl.textContent='過剰 +'+diff.toLocaleString()+' 個';dEl.className='result-value bad';}
+  else if(diff<0){dEl.textContent='不足 '+diff.toLocaleString()+' 個';dEl.className='result-value warn';}
+  else{dEl.textContent='適正';dEl.className='result-value good';}
+  const excess=Math.max(0,diff)*unitCost;
+  document.getElementById('r-inv-cost').textContent='¥'+Math.round(excess).toLocaleString();
+}
+calcInventory();
+
+// ── ROI ──
+function calcROI(){
+  const ctB=+document.getElementById('roi-ct-before').value||1;
+  const ctA=+document.getElementById('roi-ct-after').value||1;
+  const time=+document.getElementById('roi-time').value||390;
+  const days=+document.getElementById('roi-days').value||22;
+  const labor=+document.getElementById('roi-labor').value||2500;
+  const persons=+document.getElementById('roi-persons').value||1;
+  const invest=+document.getElementById('roi-invest').value||0;
+  const price=+document.getElementById('roi-price').value||0;
+  const pct=((ctB-ctA)/ctB*100).toFixed(1);
+  const prodBefore=Math.floor(time*60/ctB*days);
+  const prodAfter=Math.floor(time*60/ctA*days);
+  const addProd=prodAfter-prodBefore;
+  const addSales=addProd*price;
+  const laborSave=Math.round((ctB-ctA)/ctB*persons*labor*(time/60)*days);
+  const monthly=addSales+laborSave;
+  const payback=monthly>0?(invest/monthly).toFixed(1):'-';
+  document.getElementById('r-roi-pct').textContent=pct+'%';
+  document.getElementById('r-roi-payback').textContent=payback;
+  document.getElementById('r-roi-addprod').textContent=addProd.toLocaleString()+' 個';
+  document.getElementById('r-roi-addsales').textContent='¥'+addSales.toLocaleString();
+  document.getElementById('r-roi-laborsave').textContent='¥'+laborSave.toLocaleString();
+  const tEl=document.getElementById('r-roi-total');
+  tEl.textContent='¥'+monthly.toLocaleString()+'/月';
+  tEl.className='result-value '+(monthly>0?'good':'bad');
+}
+calcROI();
+
+// ── PARETO ──
+const PARETO_DEFAULT=[
+  {name:'設備停止',time:120},{name:'段取り替え',time:90},{name:'手直し',time:60},
+  {name:'材料待ち',time:45},{name:'品質検査待ち',time:30},{name:'その他',time:15}
+];
+function buildPareto(){
+  const c=document.getElementById('pareto-inputs');c.innerHTML='';
+  PARETO_DEFAULT.forEach(d=>addParetoRowData(d));
+}
+function addParetoRow(){addParetoRowData({name:'',time:0});}
+function addParetoRowData(d){
+  const div=document.createElement('div');div.className='grid-2';div.style.marginBottom='8px';
+  div.innerHTML=`<div class="field"><label>損失項目</label><input type="text" value="${d.name}" placeholder="項目名" oninput="drawPareto()"></div><div class="field"><label>損失時間 (分)</label><input type="number" value="${d.time}" placeholder="分" oninput="drawPareto()"></div>`;
+  document.getElementById('pareto-inputs').appendChild(div);
+}
+function drawPareto(){
+  const rows=document.querySelectorAll('#pareto-inputs .grid-2');
+  let items=[];
+  rows.forEach(row=>{
+    const inputs=row.querySelectorAll('input');
+    const name=inputs[0].value||'未入力';
+    const time=+inputs[1].value||0;
+    if(time>0) items.push({name,time});
+  });
+  if(items.length===0) return;
+  items.sort((a,b)=>b.time-a.time);
+  const total=items.reduce((s,i)=>s+i.time,0);
+  const canvas=document.getElementById('pareto-canvas');
+  canvas.width=canvas.offsetWidth||800;
+  const W=canvas.width,H=canvas.height;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#1c2128';ctx.fillRect(0,0,W,H);
+  const pad={t:20,r:60,b:60,l:50};
+  const chartW=W-pad.l-pad.r,chartH=H-pad.t-pad.b;
+  const barW=chartW/items.length*0.7;
+  const barGap=chartW/items.length;
+  const COLORS=['#f0883e','#58a6ff','#3fb950','#bc8cff','#d29922','#f85149','#39d353'];
+  // bars
+  items.forEach((item,i)=>{
+    const x=pad.l+i*barGap+barGap*0.15;
+    const barH=item.time/total*chartH;
+    const y=pad.t+chartH-barH;
+    ctx.fillStyle=COLORS[i%COLORS.length];
+    ctx.fillRect(x,y,barW,barH);
+    // label
+    ctx.fillStyle='#e6edf3';ctx.font='11px IBM Plex Mono,monospace';ctx.textAlign='center';
+    const label=item.name.length>6?item.name.slice(0,6)+'…':item.name;
+    ctx.fillText(label,x+barW/2,H-pad.b+14);
+    ctx.fillText(item.time+'分',x+barW/2,y-5);
+  });
+  // cumulative line
+  ctx.strokeStyle='#f85149';ctx.lineWidth=2;
+  let cum=0;
+  ctx.beginPath();
+  items.forEach((item,i)=>{
+    cum+=item.time;
+    const x=pad.l+i*barGap+barGap*0.15+barW/2;
+    const y=pad.t+chartH*(1-cum/total);
+    if(i===0) ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    ctx.fillStyle='#f85149';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();
+    // pct label
+    ctx.fillStyle='#f85149';ctx.font='10px IBM Plex Mono,monospace';ctx.textAlign='center';
+    ctx.fillText(Math.round(cum/total*100)+'%',x,y-10);
+  });
+  ctx.stroke();
+  // axes
+  ctx.strokeStyle='#30363d';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,pad.t+chartH);ctx.lineTo(pad.l+chartW,pad.t+chartH);ctx.stroke();
+  // 80% line
+  const y80=pad.t+chartH*0.2;
+  ctx.strokeStyle='rgba(240,136,62,.4)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(pad.l,y80);ctx.lineTo(pad.l+chartW,y80);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(240,136,62,.7)';ctx.font='10px IBM Plex Mono,monospace';ctx.textAlign='left';
+  ctx.fillText('80%',pad.l+chartW+4,y80+4);
+
+  document.getElementById('pareto-result').style.display='block';
+  document.getElementById('r-pareto-total').textContent=total+'分';
+  let topItems=[],topTime=0;
+  for(const item of items){topItems.push(item.name);topTime+=item.time;if(topTime/total>=0.8)break;}
+  document.getElementById('r-pareto-top').textContent=topItems.join('・');
+}
+buildPareto();
+
+// ── MAN REDUCTION ──
+function calcManReduction(){
+  const before=+document.getElementById('mr-before').value||0;
+  const after=+document.getElementById('mr-after').value||0;
+  const wage=+document.getElementById('mr-wage').value||0;
+  const hours=+document.getElementById('mr-hours').value||8;
+  const days=+document.getElementById('mr-days').value||22;
+  const invest=+document.getElementById('mr-invest').value||0;
+  const maint=+document.getElementById('mr-maint').value||0;
+  const life=+document.getElementById('mr-life').value||7;
+  const reduce=before-after;
+  const monthly=reduce*wage*hours*days;
+  const annual=monthly*12;
+  const deprec=Math.round(invest/(life*12));
+  const equip=deprec+maint;
+  const net=monthly-equip;
+  const payback=net>0?Math.ceil(invest/net):'-';
+  document.getElementById('r-mr-reduce').textContent=reduce+'名';
+  document.getElementById('r-mr-payback').textContent=payback+(typeof payback==='number'?' ヶ月':'');
+  document.getElementById('r-mr-monthly').textContent='¥'+monthly.toLocaleString();
+  document.getElementById('r-mr-annual').textContent='¥'+annual.toLocaleString();
+  document.getElementById('r-mr-equip').textContent='¥'+equip.toLocaleString();
+  const nEl=document.getElementById('r-mr-net');
+  nEl.textContent='¥'+net.toLocaleString()+'/月';
+  nEl.className='result-value '+(net>0?'good':'bad');
+}
+calcManReduction();
+
+// ── CONVEYOR ──
+function calcConveyor(){
+  const pitch=+document.getElementById('conv-pitch').value||600;
+  const takt=+document.getElementById('conv-takt').value||60;
+  const length=+document.getElementById('conv-length').value||20;
+  const speed=pitch/takt; // mm/s
+  const mpm=speed*60/1000;
+  const wip=Math.floor(length*1000/pitch);
+  const transit=(length*1000/speed/60).toFixed(1);
+  document.getElementById('r-conv-speed').textContent=(speed).toFixed(2)+' mm/s';
+  document.getElementById('r-conv-mpm').textContent=mpm.toFixed(3)+' m/min';
+  document.getElementById('r-conv-wip').textContent=wip+' 個';
+  document.getElementById('r-conv-transit').textContent=transit+' 分';
+}
+calcConveyor();
+
+// ── PRESS ──
+const MAT_SHEAR={400:320,500:400,200:160,250:500,150:120};
+function calcPress(){
+  const L=+document.getElementById('press-length').value||0;
+  const t=+document.getElementById('press-thick').value||0;
+  const matKey=+document.getElementById('press-material').value;
+  const C=+document.getElementById('press-coeff').value||0.8;
+  const safety=+document.getElementById('press-safety').value||1.3;
+  const tau=MAT_SHEAR[matKey]||320;
+  const F_N=L*t*tau*C; // N
+  const F_kN=(F_N/1000).toFixed(1);
+  const F_tf=(F_N/9807).toFixed(1);
+  const safeF=(F_N*safety/1000).toFixed(1);
+  const recF=(F_N*safety*1.6/1000).toFixed(1);
+  document.getElementById('r-press-force').textContent=F_kN;
+  document.getElementById('r-press-tf').textContent='('+F_tf+' tf)';
+  document.getElementById('r-press-theo').textContent=F_kN+' kN';
+  document.getElementById('r-press-safe').textContent=safeF+' kN';
+  document.getElementById('r-press-rec').textContent=recF+' kN以上のプレス機を選定';
+}
+calcPress();
+
+// ── SPACE ──
+function addSpaceRow(){
+  const tbody=document.getElementById('space-body');
+  const tr=document.createElement('tr');
+  const id=Date.now();tr.id='sp-row-'+id;
+  tr.innerHTML=`<td><input type="text" placeholder="設備名"></td><td><input type="number" placeholder="幅" style="width:70px" oninput="calcSpace()"></td><td><input type="number" placeholder="奥行" style="width:70px" oninput="calcSpace()"></td><td><input type="number" value="1" style="width:50px" oninput="calcSpace()"></td><td><input type="number" value="30" style="width:60px" oninput="calcSpace()"></td><td id="sp-area-${id}" style="color:var(--accent)">-</td><td><button onclick="document.getElementById('sp-row-${id}').remove();calcSpace()" style="background:transparent;border:none;color:var(--muted);cursor:pointer">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+function calcSpace(){
+  let total=0;
+  document.querySelectorAll('#space-body tr').forEach(row=>{
+    const inputs=row.querySelectorAll('input');
+    const w=+inputs[1].value||0,d=+inputs[2].value||0,qty=+inputs[3].value||1,maint=+inputs[4].value||30;
+    const area=(w/1000)*(d/1000)*qty*(1+maint/100);
+    total+=area;
+    const areaEl=row.querySelector('td:nth-child(6)');
+    if(areaEl) areaEl.textContent=area.toFixed(2)+'m²';
+  });
+  const aisle=+document.getElementById('space-aisle').value||30;
+  const work=+document.getElementById('space-work').value||20;
+  const grand=total*(1+aisle/100+work/100);
+  document.getElementById('space-result').style.display='block';
+  document.getElementById('r-space-equip').textContent=total.toFixed(2);
+  document.getElementById('r-space-total').textContent=grand.toFixed(2);
+  document.getElementById('r-space-aisle').textContent=(total*aisle/100).toFixed(2)+'m²';
+  document.getElementById('r-space-work').textContent=(total*work/100).toFixed(2)+'m²';
+}
+// default space rows
+['プレス機','コンベア','検査台'].forEach(name=>{
+  addSpaceRow();
+  const rows=document.querySelectorAll('#space-body tr');
+  const last=rows[rows.length-1];
+  last.querySelectorAll('input')[0].value=name;
+  last.querySelectorAll('input')[1].value=name==='プレス機'?2000:name==='コンベア'?1200:1500;
+  last.querySelectorAll('input')[2].value=name==='プレス機'?1500:name==='コンベア'?8000:800;
+});
+calcSpace();
+
+window.addEventListener('resize',()=>{if(document.getElementById('panel-pareto').classList.contains('active'))drawPareto();});
+</script>
+</body>
+</html>
